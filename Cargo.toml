@@ -1,0 +1,11 @@
+[package]
+name = "hookverify"
+version = "0.1.0"
+edition = "2024"
+authors = ["Rockey Kotwal"]
+description = "Fast, safe webhook signature verification for Stripe, GitHub, Razorpay, Shopify, Slack and any custom provider"
+license = "MIT"
+repository = "https://github.com/rockeykotwal/hookverify"
+keywords = ["webhook", "hmac", "signature", "stripe", "github"]
+
+[dependencies]
