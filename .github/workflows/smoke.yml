@@ -1,0 +1,80 @@
+name: Smoke test (npm)
+
+# Installs the PUBLISHED package from npm on every supported platform and
+# verifies real webhooks, exactly as a user would. Run it after each release
+# (once the versions are approved on npm) and weekly to catch breakage from
+# new Node or OS images.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to test
+        default: latest
+  schedule:
+    - cron: '0 6 * * 1' # Mondays 06:00 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: ${{ matrix.name }} / Node ${{ matrix.node }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS arm64, runner: macos-latest, node: 22 }
+          - { name: macOS x64, runner: macos-15-intel, node: 22 }
+          - { name: Windows x64, runner: windows-latest, node: 22 }
+          - { name: Windows arm64, runner: windows-11-arm, node: 22 }
+          - { name: Linux x64 glibc, runner: ubuntu-latest, node: 20 }
+          - { name: Linux x64 glibc, runner: ubuntu-latest, node: 22 }
+          - { name: Linux x64 glibc, runner: ubuntu-latest, node: 24 }
+          - { name: Linux arm64 glibc, runner: ubuntu-24.04-arm, node: 22 }
+          - { name: Alpine x64 musl, runner: ubuntu-latest, node: 22, container: 'node:22-alpine' }
+          - { name: Alpine arm64 musl, runner: ubuntu-24.04-arm, node: 22, container: 'node:22-alpine' }
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    steps:
+      - if: ${{ !matrix.container }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Install from npm and verify webhooks
+        shell: sh
+        env:
+          VERSION: ${{ inputs.version || 'latest' }}
+        run: |
+          mkdir smoke && cd smoke
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund "@rockeykotwal/hookverify@$VERSION"
+          cat > smoke.js <<'EOF'
+          const assert = require('node:assert/strict')
+          const crypto = require('node:crypto')
+          const { verify, isValid, WebhookVerificationError } = require('@rockeykotwal/hookverify')
+          const { version } = require('@rockeykotwal/hookverify/package.json')
+
+          const now = Math.floor(Date.now() / 1000)
+          const body = '{"id":"evt_smoke"}'
+          const secret = 'whsec_smoke'
+          const v1 = crypto.createHmac('sha256', secret).update(`${now}.${body}`).digest('hex')
+          const stripe = { rawBody: body, headers: { 'Stripe-Signature': `t=${now},v1=${v1}` }, secret }
+
+          assert.equal(verify('stripe', stripe), true)
+          assert.equal(isValid('stripe', { ...stripe, rawBody: '{"id":"evt_fake"}' }), false)
+          assert.equal(
+            verify('github', {
+              rawBody: 'Hello, World!',
+              secret: "It's a Secret to Everybody",
+              headers: { 'x-hub-signature-256': 'sha256=757107ea0eb2509fc211221cce984b8a37570b6d7586c22c46f4379c8b043e17' },
+            }),
+            true,
+          )
+          assert.throws(
+            () => verify('github', { rawBody: body, headers: {}, secret }),
+            (err) => err instanceof WebhookVerificationError && err.code === 'MISSING_HEADER',
+          )
+          console.log(`hookverify ${version} OK on ${process.platform} ${process.arch}, Node ${process.version}`)
+          EOF
+          node smoke.js
