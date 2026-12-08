@@ -248,7 +248,7 @@ Invalid arguments, such as a parsed object as `rawBody`, throw a `TypeError`.
 
 | Runtime | Supported |
 | --- | --- |
-| Node.js 18+ on Linux (glibc and Alpine/musl), macOS, Windows, x64 and arm64 | ✅ |
+| Node.js 20, 22 and 24 on Linux (glibc and Alpine/musl), macOS, Windows, x64 and arm64 | ✅ |
 | AWS Lambda, Vercel and Netlify functions (Node.js runtime) | ✅ |
 | Bun, Deno | Best effort, through their Node-API support |
 | Cloudflare Workers, Vercel Edge | ❌ Native addons can't load there |
@@ -313,6 +313,34 @@ use hookverify::{Headers, Provider, VerifyOptions, verify};
 let headers = Headers::from_iter([("Stripe-Signature", signature_header)]);
 verify(&Provider::Stripe, body, &headers, secret, &VerifyOptions::default())?;
 ```
+
+## Troubleshooting
+
+**`BAD_SIGNATURE` for webhooks that should be valid**
+
+Almost always, the body isn't the exact bytes the provider sent. A JSON body parser ran first, and the body was re-serialized. Make sure `rawBody` is the raw `Buffer`:
+
+- Express: `express.raw({ type: 'application/json' })` on the webhook route, registered before any `express.json()` that would handle it
+- Fastify: a `parseAs: 'buffer'` content-type parser (see [Quick start](#quick-start))
+- Next.js: `Buffer.from(await req.arrayBuffer())`, not `await req.json()`
+
+Also check you're using the **webhook signing secret**, not an API key. For Stripe it starts with `whsec_`, and each endpoint (and the Stripe CLI) has its own.
+
+**`TIMESTAMP_EXPIRED` for fresh webhooks**
+
+The server's clock is probably off. Check it's synced (NTP). When replaying old events on purpose in tests, pass `now` or a larger `toleranceSeconds`.
+
+**`Cannot find module '@rockeykotwal/hookverify-linux-x64-gnu'`** (or another platform)
+
+hookverify installs the binary for the machine that runs `npm install`. This error means `node_modules` was installed on one platform and used on another:
+
+- **Docker:** run `npm ci` inside the image, and add `node_modules` to `.dockerignore`
+- **Building on a Mac for Linux (e.g. a Lambda zip):** build in CI or Docker, or install with `npm install --os=linux --cpu=x64` (or `--cpu=arm64`)
+- **Lockfile made on another OS:** if it persists, delete `node_modules` and `package-lock.json` and reinstall
+
+**`TypeError: hookverify: rawBody must be the raw request body…`**
+
+A parsed object was passed as `rawBody`. See the first item above.
 
 ## Limitations
 

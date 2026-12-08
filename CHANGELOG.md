@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Requires Node.js 20 or later (Node 18 is end-of-life). Tested on Node 20, 22 and 24.
+
+### Added
+
+- Tests against the official Stripe, GitHub (Octokit), Standard Webhooks and Razorpay libraries.
+- Property tests: any changed byte is rejected, exact replay window, hostile headers never panic.
+- Weekly smoke test that installs the published package on all 8 platforms.
+- TypeScript type tests, Dependabot, `SECURITY.md`, and a Troubleshooting section in the README.
+
 ## [0.1.1] - 2026-12-08
 
 First release on npm, as `@rockeykotwal/hookverify`. Version 0.1.0 was tagged, but npm rejected the unscoped name `hookverify` as too similar to an existing package, so it was never installable.
