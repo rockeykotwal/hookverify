@@ -82,6 +82,8 @@ jobs:
           fi
       - run: npm ci
       - run: npx napi create-npm-dirs
+      - name: Label platform packages (description, no keywords, README)
+        run: node scripts/label-platform-packages.js
       - uses: actions/download-artifact@v8
         with:
           path: node/artifacts
