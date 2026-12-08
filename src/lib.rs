@@ -8,18 +8,23 @@ use sha2::Sha256;
 type HmacSha256 = Hmac<Sha256>;
 
 /// Verifies a GitHub webhook signature from the `X-Hub-Signature-256` header.
-pub fn verify_github(body: &[u8], secret: &str, signature_header: &str) -> bool {
-    let Some(hex_signature) = signature_header.strip_prefix("sha256=") else {
-        return false;
-    };
-    let Ok(expected) = hex::decode(hex_signature) else {
-        return false;
-    };
+pub fn verify_github(
+    body: &[u8],
+    secret: &str,
+    signature_header: Option<&str>,
+) -> Result<(), VerifyError> {
+    let header = signature_header
+        .ok_or_else(|| VerifyError::MissingHeader("x-hub-signature-256".to_string()))?;
+    let hex_signature = header
+        .strip_prefix("sha256=")
+        .ok_or(VerifyError::MalformedHeader)?;
+    let expected = hex::decode(hex_signature).map_err(|_| VerifyError::MalformedHeader)?;
 
     let mut mac = HmacSha256::new_from_slice(secret.as_bytes())
         .expect("HMAC accepts keys of any length");
     mac.update(body);
-    mac.verify_slice(&expected).is_ok()
+    mac.verify_slice(&expected)
+        .map_err(|_| VerifyError::BadSignature)
 }
 
 #[cfg(test)]
@@ -34,22 +39,47 @@ mod tests {
 
     #[test]
     fn accepts_valid_signature() {
-        assert!(verify_github(BODY, SECRET, SIGNATURE));
+        assert_eq!(verify_github(BODY, SECRET, Some(SIGNATURE)), Ok(()));
     }
 
     #[test]
     fn rejects_tampered_body() {
-        assert!(!verify_github(b"Hello, World?", SECRET, SIGNATURE));
+        assert_eq!(
+            verify_github(b"Hello, World?", SECRET, Some(SIGNATURE)),
+            Err(VerifyError::BadSignature)
+        );
     }
 
     #[test]
     fn rejects_wrong_secret() {
-        assert!(!verify_github(BODY, "wrong secret", SIGNATURE));
+        assert_eq!(
+            verify_github(BODY, "wrong secret", Some(SIGNATURE)),
+            Err(VerifyError::BadSignature)
+        );
+    }
+
+    #[test]
+    fn rejects_missing_header() {
+        assert_eq!(
+            verify_github(BODY, SECRET, None),
+            Err(VerifyError::MissingHeader("x-hub-signature-256".to_string()))
+        );
     }
 
     #[test]
     fn rejects_missing_prefix() {
         let without_prefix = &SIGNATURE["sha256=".len()..];
-        assert!(!verify_github(BODY, SECRET, without_prefix));
+        assert_eq!(
+            verify_github(BODY, SECRET, Some(without_prefix)),
+            Err(VerifyError::MalformedHeader)
+        );
+    }
+
+    #[test]
+    fn rejects_non_hex_signature() {
+        assert_eq!(
+            verify_github(BODY, SECRET, Some("sha256=not-hex")),
+            Err(VerifyError::MalformedHeader)
+        );
     }
 }
