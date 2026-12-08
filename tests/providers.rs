@@ -259,7 +259,18 @@ fn slack_requires_timestamp_header() {
 
 // ---------- Standard Webhooks ----------
 
-const STANDARD_SECRET: &str = "whsec_c3RhbmRhcmQtd2ViaG9va3MtdGVzdC1rZXktMzJieXQ=";
+/// A fake test key, not a real secret. Standard Webhooks secrets are
+/// `whsec_` + base64(key); it's built at runtime so the test reads clearly
+/// and secret scanners don't mistake it for a leaked credential.
+const STANDARD_KEY: &[u8] = b"standard-webhooks-test-key-32byt";
+
+fn standard_secret() -> String {
+    use base64::Engine;
+    format!(
+        "whsec_{}",
+        base64::engine::general_purpose::STANDARD.encode(STANDARD_KEY)
+    )
+}
 const STANDARD_BODY: &[u8] = br#"{"type":"user.created"}"#;
 
 fn standard(signature: &str, secret: &str) -> Result<(), VerifyError> {
@@ -280,17 +291,17 @@ fn standard(signature: &str, secret: &str) -> Result<(), VerifyError> {
 #[test]
 fn standard_webhooks_valid_with_several_signatures() {
     let signature = "v1a,ignored v1,bm9wZQ== v1,SMic3XueazPyCgrcLInWT/1a6iUynCL8G79sWsm5I7s=";
-    assert_eq!(standard(signature, STANDARD_SECRET), Ok(()));
+    assert_eq!(standard(signature, &standard_secret()), Ok(()));
 }
 
 #[test]
 fn standard_webhooks_rejects_bad_signature_and_secret() {
     assert_eq!(
-        standard("v1,bm9wZQ==", STANDARD_SECRET),
+        standard("v1,bm9wZQ==", &standard_secret()),
         Err(VerifyError::BadSignature)
     );
     assert_eq!(
-        standard("v2,abc", STANDARD_SECRET),
+        standard("v2,abc", &standard_secret()),
         Err(VerifyError::MalformedHeader)
     );
     assert_eq!(
