@@ -16,6 +16,57 @@ verify('stripe', { rawBody, headers: req.headers, secret: process.env.STRIPE_WEB
 
 > 🚧 Pre-release. Not published to npm yet.
 
+## Who should use hookverify
+
+- **Apps that receive webhooks from more than one provider.** For example, payments from Stripe or Razorpay, orders from Shopify and alerts from Slack or GitHub: one call and one set of error codes instead of a different SDK method or hand-written check for each.
+- **Teams that write verification by hand.** Webhook checks are easy to get subtly wrong. hookverify handles the mistakes listed below, with tests behind each one.
+- **Platforms where users connect their own webhooks.** Integration tools, webhook relays, internal API gateways and no-code platforms can't know every provider in advance. A custom scheme describes any HMAC-based provider as configuration.
+- **Teams that don't want a full SDK just to check a signature.**
+- **Rust services** (axum, actix and others): the same core is a plain Rust crate.
+
+### When something else is a better fit
+
+- **You only use one provider and already depend on its SDK:** its built-in check (such as Stripe's `constructEvent`) works fine.
+- **You run on Cloudflare Workers or Vercel Edge:** native addons can't load there. See [Runtime support](#runtime-support).
+- **The provider uses public-key signatures** (Discord, PayPal): see [Providers](#providers).
+- **You need raw speed:** hookverify isn't faster than Node's built-in `crypto`. See [Benchmarks](#benchmarks).
+
+## Why hookverify
+
+### Secure defaults that hand-written code often misses
+
+| Common mistake | What hookverify does |
+| --- | --- |
+| Comparing signatures with `===`, which can leak through timing | Always compares in constant time |
+| Verifying `JSON.stringify(req.body)` instead of the bytes received | Requires the raw body; a parsed object throws a `TypeError` that explains why |
+| Accepting old webhooks again (replay attacks) | Checks the signed timestamp (default window 300 s), in the past and the future |
+| Believing you have replay protection on a provider that has none | `toleranceSeconds` on GitHub, Razorpay or Shopify throws `UNSUPPORTED_OPTION` instead of being silently ignored |
+| Failing during secret rotation, when Stripe sends two signatures | Accepts the webhook if any `v1` signature matches |
+| Looking up `Stripe-Signature` when Node gives `stripe-signature` | Header names are case-insensitive; Node's `req.headers` and Fetch API `Headers` both work |
+| Huge or odd timestamps causing overflow bugs | Overflow-safe time maths, with tests at the extremes |
+
+### Any provider, as configuration
+
+GitHub, Razorpay, Shopify and Slack aren't separate code paths: each is a few lines of configuration of the same scheme engine that custom providers use. A test rebuilds Slack as a custom scheme and gets the same result as the built-in preset. Any provider that signs with HMAC-SHA256 or SHA-512 works today, with no new release needed.
+
+### Errors you can act on
+
+Every failure has a stable `code` (`BAD_SIGNATURE`, `TIMESTAMP_EXPIRED`, …) and a readable message. `isValid()` returns `false` for a forged or stale webhook but still throws for configuration mistakes, such as a typo in the provider name, so they never hide behind a `false`.
+
+### Guarantees from Rust
+
+- **Nothing is forgotten:** every error code and provider is handled in an exhaustive `match`. Adding one fails the build until every place handles it.
+- **No null crashes:** a missing header is an `Option` the compiler makes us handle, not an `undefined` at runtime.
+- **No accidental copies:** the signed payload (for example timestamp, `.` and body) is passed as borrowed parts, so a large body is never copied, and the compiler checks every borrow is valid.
+- **Memory safety** while parsing untrusted headers, with no garbage collector involved.
+
+### Built to be trusted
+
+- Tested against real signatures from GitHub's docs and from `openssl`, through the public API in Rust and through the built package in Node.
+- CI on Linux, macOS and Windows with Node 20 and 22. Each release builds binaries for 8 platforms automatically.
+- Benchmarks are published with the cases where hookverify loses.
+- The core is a pure Rust crate, separate from the Node bindings, so it can serve other languages later without a rewrite.
+
 ## Install
 
 ```sh
