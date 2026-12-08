@@ -2,6 +2,8 @@ mod error;
 
 pub use error::VerifyError;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
@@ -32,6 +34,17 @@ pub fn verify_razorpay(
     verify_hmac_sha256(body, secret, &signature)
 }
 
+/// Verifies a Shopify webhook signature from the `X-Shopify-Hmac-Sha256` header.
+pub fn verify_shopify(
+    body: &[u8],
+    secret: &str,
+    signature_header: Option<&str>,
+) -> Result<(), VerifyError> {
+    let header = require_header(signature_header, "x-shopify-hmac-sha256")?;
+    let signature = decode_base64(header)?;
+    verify_hmac_sha256(body, secret, &signature)
+}
+
 /// Returns the header's value, or `MissingHeader` naming the header.
 fn require_header<'a>(value: Option<&'a str>, name: &str) -> Result<&'a str, VerifyError> {
     value.ok_or_else(|| VerifyError::MissingHeader(name.to_string()))
@@ -40,6 +53,13 @@ fn require_header<'a>(value: Option<&'a str>, name: &str) -> Result<&'a str, Ver
 /// Decodes a hex signature into bytes.
 fn decode_hex(signature: &str) -> Result<Vec<u8>, VerifyError> {
     hex::decode(signature).map_err(|_| VerifyError::MalformedHeader)
+}
+
+/// Decodes a base64 signature into bytes.
+fn decode_base64(signature: &str) -> Result<Vec<u8>, VerifyError> {
+    BASE64
+        .decode(signature)
+        .map_err(|_| VerifyError::MalformedHeader)
 }
 
 /// Checks, in constant time, that `signature` is the HMAC-SHA256 of `body`.
@@ -150,6 +170,49 @@ mod tests {
         let prefixed = format!("sha256={RAZORPAY_SIGNATURE}");
         assert_eq!(
             verify_razorpay(RAZORPAY_BODY, RAZORPAY_SECRET, Some(&prefixed)),
+            Err(VerifyError::MalformedHeader)
+        );
+    }
+
+    // Shopify: signature generated with `openssl dgst -sha256 -hmac … -binary | base64`
+    const SHOPIFY_SECRET: &str = "shopify_test_secret";
+    const SHOPIFY_BODY: &[u8] = br#"{"id":820982911946154508,"topic":"orders/create"}"#;
+    const SHOPIFY_SIGNATURE: &str = "PteNpLu4hhQxuLBWRLrEnCxyzQWX4RLReVA1RwRYh4o=";
+
+    #[test]
+    fn shopify_accepts_valid_signature() {
+        assert_eq!(
+            verify_shopify(SHOPIFY_BODY, SHOPIFY_SECRET, Some(SHOPIFY_SIGNATURE)),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn shopify_rejects_tampered_body() {
+        assert_eq!(
+            verify_shopify(
+                br#"{"id":1,"topic":"orders/create"}"#,
+                SHOPIFY_SECRET,
+                Some(SHOPIFY_SIGNATURE)
+            ),
+            Err(VerifyError::BadSignature)
+        );
+    }
+
+    #[test]
+    fn shopify_rejects_missing_header() {
+        assert_eq!(
+            verify_shopify(SHOPIFY_BODY, SHOPIFY_SECRET, None),
+            Err(VerifyError::MissingHeader(
+                "x-shopify-hmac-sha256".to_string()
+            ))
+        );
+    }
+
+    #[test]
+    fn shopify_rejects_invalid_base64() {
+        assert_eq!(
+            verify_shopify(SHOPIFY_BODY, SHOPIFY_SECRET, Some("not base64!")),
             Err(VerifyError::MalformedHeader)
         );
     }
