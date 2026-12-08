@@ -22,3 +22,10 @@ members = ["node"]
 lto = true
 codegen-units = 1
 strip = "symbols"
+
+[dev-dependencies]
+criterion = "0.8.2"
+
+[[bench]]
+name = "verify"
+harness = false
