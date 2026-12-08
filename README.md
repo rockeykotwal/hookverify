@@ -1,5 +1,11 @@
 # hookverify
 
+[![npm](https://img.shields.io/npm/v/@rockeykotwal/hookverify)](https://www.npmjs.com/package/@rockeykotwal/hookverify)
+[![CI](https://github.com/rockeykotwal/hookverify/actions/workflows/ci.yml/badge.svg)](https://github.com/rockeykotwal/hookverify/actions/workflows/ci.yml)
+[![Smoke test: 8 platforms](https://github.com/rockeykotwal/hookverify/actions/workflows/smoke.yml/badge.svg)](https://github.com/rockeykotwal/hookverify/actions/workflows/smoke.yml)
+[![Node.js](https://img.shields.io/node/v/@rockeykotwal/hookverify)](https://www.npmjs.com/package/@rockeykotwal/hookverify)
+[![License: MIT](https://img.shields.io/github/license/rockeykotwal/hookverify)](LICENSE)
+
 Webhook signature verification for Node.js with one API for every provider, powered by Rust.
 
 ```js
@@ -305,7 +311,12 @@ npm run load                     # Fastify load test (DURATION=60 for longer run
 
 ## Using it from Rust
 
-The core is a plain Rust crate:
+The core is a plain Rust crate. It isn't on crates.io yet, so add it from GitHub, pinned to a release tag:
+
+```toml
+[dependencies]
+hookverify = { git = "https://github.com/rockeykotwal/hookverify", tag = "v0.1.2" }
+```
 
 ```rust
 use hookverify::{Headers, Provider, VerifyOptions, verify};
