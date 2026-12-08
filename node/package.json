@@ -1,0 +1,63 @@
+{
+  "name": "hookverify",
+  "version": "0.1.0",
+  "description": "Fast, safe webhook signature verification for Stripe, GitHub, Razorpay, Shopify, Slack, Standard Webhooks and any custom HMAC provider. Powered by Rust.",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "binding.js",
+    "binding.d.ts"
+  ],
+  "napi": {
+    "binaryName": "hookverify",
+    "targets": [
+      "x86_64-apple-darwin",
+      "aarch64-apple-darwin",
+      "x86_64-unknown-linux-gnu",
+      "x86_64-unknown-linux-musl",
+      "aarch64-unknown-linux-gnu",
+      "aarch64-unknown-linux-musl",
+      "x86_64-pc-windows-msvc",
+      "aarch64-pc-windows-msvc"
+    ]
+  },
+  "engines": {
+    "node": ">= 18"
+  },
+  "scripts": {
+    "build": "napi build --platform --release --js binding.js --dts binding.d.ts",
+    "build:debug": "napi build --platform --js binding.js --dts binding.d.ts",
+    "test": "node --test __test__/*.test.js",
+    "bench": "node benchmark/bench.mjs",
+    "artifacts": "napi artifacts",
+    "prepublishOnly": "napi prepublish -t npm",
+    "version": "napi version"
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "^3.12.0"
+  },
+  "keywords": [
+    "webhook",
+    "signature",
+    "hmac",
+    "verify",
+    "stripe",
+    "github",
+    "razorpay",
+    "shopify",
+    "slack",
+    "standard-webhooks",
+    "rust",
+    "napi"
+  ],
+  "author": "Rockey Kotwal",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rockeykotwal/hookverify.git"
+  },
+  "homepage": "https://github.com/rockeykotwal/hookverify#readme",
+  "bugs": "https://github.com/rockeykotwal/hookverify/issues"
+}
