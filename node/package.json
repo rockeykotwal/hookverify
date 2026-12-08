@@ -8,7 +8,8 @@
     "index.js",
     "index.d.ts",
     "binding.js",
-    "binding.d.ts"
+    "binding.d.ts",
+    "README.md"
   ],
   "napi": {
     "binaryName": "hookverify",
@@ -32,7 +33,7 @@
     "test": "node --test",
     "bench": "node benchmark/bench.mjs",
     "artifacts": "napi artifacts",
-    "prepublishOnly": "napi pre-publish -t npm",
+    "prepublishOnly": "cp ../README.md README.md && napi pre-publish -t npm",
     "version": "napi version",
     "load": "node benchmark/load.mjs"
   },
