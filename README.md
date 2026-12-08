@@ -28,8 +28,50 @@ verify('stripe', { rawBody, headers: req.headers, secret: process.env.STRIPE_WEB
 
 - **You only use one provider and already depend on its SDK:** its built-in check (such as Stripe's `constructEvent`) works fine.
 - **You run on Cloudflare Workers or Vercel Edge:** native addons can't load there. See [Runtime support](#runtime-support).
-- **The provider uses public-key signatures** (Discord, PayPal): see [Providers](#providers).
-- **You need raw speed:** hookverify isn't faster than Node's built-in `crypto`. See [Benchmarks](#benchmarks).
+- **The provider uses public-key signatures** (Discord, PayPal): see [Limitations](#limitations).
+- **You need raw speed:** hookverify isn't faster than Node's built-in `crypto`. See [Performance](#performance).
+
+## Before and after
+
+A correct hand-written Stripe check, with secret rotation, constant-time comparison and replay protection:
+
+```js
+const crypto = require('node:crypto')
+
+function verifyStripe(rawBody, header, secret, toleranceSeconds = 300) {
+  if (typeof header !== 'string') throw new Error('Missing Stripe-Signature header')
+
+  let timestamp
+  const signatures = []
+  for (const part of header.split(',')) {
+    const [key, value] = part.trim().split('=')
+    if (key === 't') timestamp = value
+    else if (key === 'v1') signatures.push(value)
+  }
+  if (!timestamp || signatures.length === 0) throw new Error('Malformed Stripe-Signature header')
+
+  const expected = crypto.createHmac('sha256', secret).update(`${timestamp}.`).update(rawBody).digest()
+
+  // Stripe sends several v1 signatures while you rotate secrets
+  const matches = signatures.some((signature) => {
+    const received = Buffer.from(signature, 'hex')
+    return received.length === expected.length && crypto.timingSafeEqual(received, expected)
+  })
+  if (!matches) throw new Error('Signature does not match')
+
+  // Replay protection, in both directions
+  const age = Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp))
+  if (!(age <= toleranceSeconds)) throw new Error('Timestamp outside the tolerance')
+}
+```
+
+Then a different version for GitHub (`sha256=` prefix, no timestamp), Shopify (base64), Slack (`v0:{ts}:{body}`, timestamp in a separate header), Standard Webhooks (`whsec_` base64 key, space-separated signatures)…
+
+With hookverify, every provider is the same line, with typed errors:
+
+```js
+verify('stripe', { rawBody, headers: req.headers, secret })
+```
 
 ## Why hookverify
 
@@ -145,7 +187,7 @@ export async function POST(req) {
 
 For providers without a signed timestamp, protect against replays by de-duplicating on their delivery ID header (`X-GitHub-Delivery`, `X-Razorpay-Event-Id`, `X-Shopify-Webhook-Id`).
 
-**Not supported:** providers that don't use a shared-secret HMAC over the body, such as Discord (Ed25519), PayPal (certificates), Twilio and HubSpot v3 (they sign the request URL).
+Some well-known providers can't be supported yet, such as Discord, PayPal, Twilio and HubSpot. See [Limitations](#limitations).
 
 ## Custom providers
 
@@ -211,28 +253,46 @@ Invalid arguments, such as a parsed object as `rawBody`, throw a `TypeError`.
 | Bun, Deno | Best effort, through their Node-API support |
 | Cloudflare Workers, Vercel Edge | ❌ Native addons can't load there |
 
-## Benchmarks
+## Performance
+
+What hookverify costs your server, in short:
+
+- **About 2 µs per webhook** with a typical 1 KB body
+- **Within about 4%** of a hand-written Node `crypto` check on a busy server
+- **No errors and flat memory** under sustained load at 500 concurrent connections
+- **About 0.5 MB installed**, with no runtime dependencies
 
 Measured on an Apple M1 Pro with Node 22. Scripts are in [`node/benchmark`](node/benchmark) and [`benches`](benches).
-
-**Per call: hookverify vs a correct hand-written Node `crypto` verifier (GitHub scheme)**
-
-| Body | hookverify | node:crypto |
-| --- | --- | --- |
-| 1 KB | 512k ops/s (p50 1.9 µs) | 536k ops/s (p50 1.8 µs) |
-| 10 KB | 161k ops/s | 178k ops/s |
-| 100 KB | 21k ops/s | 23k ops/s |
-| 1 MB | 2.1k ops/s | 2.3k ops/s |
 
 **A Fastify webhook endpoint under load (1 KB body, one process, 500 connections)**
 
 | Verifier | req/s | p99 | Errors |
 | --- | --- | --- | --- |
 | None (baseline) | 70,403 | 8 ms | 0 |
-| node:crypto | 52,790 | 10 ms | 0 |
+| Hand-written node:crypto | 52,790 | 10 ms | 0 |
 | hookverify | 50,570 | 11 ms | 0 |
 
-**Honest summary:** hookverify is **not faster** than Node's built-in `crypto`, which is already native code (OpenSSL). It's within a few percent. On large bodies, OpenSSL's SHA-256 is about 10% faster than the pure-Rust implementation. On small bodies, about 1 µs goes to crossing from JavaScript into Rust. The reasons to use hookverify are one API, correct defaults and custom providers, not raw speed. Memory stayed flat under sustained load, and no request failed.
+**Per call, by body size (GitHub scheme)**
+
+| Body | hookverify | Hand-written node:crypto |
+| --- | --- | --- |
+| 1 KB | 512k ops/s (p50 1.9 µs) | 536k ops/s (p50 1.8 µs) |
+| 10 KB | 161k ops/s | 178k ops/s |
+| 100 KB | 21k ops/s | 23k ops/s |
+| 1 MB | 2.1k ops/s | 2.3k ops/s |
+
+**Install size** (unpacked, without each package's own dependencies)
+
+| Package | Size |
+| --- | --- |
+| hookverify (JS + one platform binary) | ~0.5 MB, no runtime dependencies |
+| `stripe` | 17.9 MB |
+| `@shopify/shopify-api` | 18.6 MB |
+| `svix` | 1.7 MB |
+| `razorpay` | 0.3 MB |
+| `@octokit/webhooks` | 0.2 MB |
+
+So checking a Stripe or Shopify signature no longer means installing their full SDK. The Razorpay and GitHub packages are smaller than hookverify, though.
 
 To reproduce:
 
@@ -253,6 +313,15 @@ use hookverify::{Headers, Provider, VerifyOptions, verify};
 let headers = Headers::from_iter([("Stripe-Signature", signature_header)]);
 verify(&Provider::Stripe, body, &headers, secret, &VerifyOptions::default())?;
 ```
+
+## Limitations
+
+- **Not faster than Node's built-in `crypto`.** Node's HMAC already runs in native code (OpenSSL), so hookverify is a few percent slower, not faster. On large bodies, OpenSSL's SHA-256 is about 10% faster than the pure-Rust one, and on small bodies about 1 µs goes to crossing from JavaScript into Rust. Choose hookverify for one API, correct defaults and custom providers, not for speed.
+- **No Cloudflare Workers or Vercel Edge.** These runtimes can't load native addons. Bun and Deno are best effort, through their Node-API support.
+- **Shared-secret HMAC only.** Providers that sign with public keys can't be verified: Discord (Ed25519) and PayPal (certificates).
+- **Only the body, a timestamp and an ID can be signed.** Providers that also sign the request URL or method, such as Twilio and HubSpot (v3), don't fit a scheme yet.
+- **No replay protection where the provider signs no timestamp** (GitHub, Razorpay, Shopify). That's the provider's design; de-duplicate on their delivery ID header instead.
+- **Pre-release.** The API may still change before 1.0, and the first npm release hasn't happened yet.
 
 ## Development
 
