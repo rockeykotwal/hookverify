@@ -6,7 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-08
+## [0.1.1] - 2026-12-08
+
+First release on npm, as `@rockeykotwal/hookverify`. Version 0.1.0 was tagged, but npm rejected the unscoped name `hookverify` as too similar to an existing package, so it was never installable.
 
 ### Added
 

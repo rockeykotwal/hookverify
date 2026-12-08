@@ -3,7 +3,7 @@
 Webhook signature verification for Node.js with one API for every provider, powered by Rust.
 
 ```js
-const { verify } = require('hookverify')
+const { verify } = require('@rockeykotwal/hookverify')
 
 verify('stripe', { rawBody, headers: req.headers, secret: process.env.STRIPE_WEBHOOK_SECRET })
 ```
@@ -14,7 +14,7 @@ verify('stripe', { rawBody, headers: req.headers, secret: process.env.STRIPE_WEB
 - **Typed errors** with stable codes (`BAD_SIGNATURE`, `TIMESTAMP_EXPIRED`, …)
 - **No Rust needed:** prebuilt binaries for Linux (glibc and musl), macOS and Windows, x64 and arm64
 
-> 🚧 Pre-release. Not published to npm yet.
+> Early release (0.x): the API may change before 1.0.
 
 ## Who should use hookverify
 
@@ -112,7 +112,7 @@ Every failure has a stable `code` (`BAD_SIGNATURE`, `TIMESTAMP_EXPIRED`, …) an
 ## Install
 
 ```sh
-npm install hookverify
+npm install @rockeykotwal/hookverify
 ```
 
 ## Quick start
@@ -123,7 +123,7 @@ Signatures are computed over the **exact bytes** the provider sent, so you need 
 
 ```js
 const express = require('express')
-const { verify, WebhookVerificationError } = require('hookverify')
+const { verify, WebhookVerificationError } = require('@rockeykotwal/hookverify')
 
 const app = express()
 
