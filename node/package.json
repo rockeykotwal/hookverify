@@ -1,7 +1,7 @@
 {
   "name": "@rockeykotwal/hookverify",
   "version": "0.1.1",
-  "description": "Fast, safe webhook signature verification for Stripe, GitHub, Razorpay, Shopify, Slack, Standard Webhooks and any custom HMAC provider. Powered by Rust.",
+  "description": "One API to verify webhooks from Stripe, GitHub, Shopify, Razorpay, Slack or any HMAC provider. Secure by default, for Node.js.",
   "main": "index.js",
   "types": "index.d.ts",
   "files": [
@@ -25,7 +25,7 @@
     ]
   },
   "engines": {
-    "node": ">= 18"
+    "node": ">= 20"
   },
   "scripts": {
     "build": "napi build --platform --release --js binding.js --dts binding.d.ts",
@@ -35,17 +35,20 @@
     "artifacts": "napi artifacts",
     "prepublishOnly": "cp ../README.md README.md && napi pre-publish -t npm --no-gh-release",
     "version": "napi version",
-    "load": "node benchmark/load.mjs"
+    "load": "node benchmark/load.mjs",
+    "typecheck": "tsc --noEmit --strict --skipLibCheck false --module nodenext --moduleResolution nodenext --types node __test__/types.ts"
   },
   "devDependencies": {
     "@napi-rs/cli": "^3.12.0",
     "@octokit/webhooks-methods": "^6.0.0",
+    "@types/node": "^26.6.11",
     "autocannon": "^9.0.0",
     "fastify": "^5.12.8",
     "razorpay": "^2.9.8",
     "standardwebhooks": "^1.4.2",
     "stripe": "^23.2.0",
-    "tinybench": "^6.2.5"
+    "tinybench": "^6.2.5",
+    "typescript": "^7.0.2"
   },
   "keywords": [
     "webhook",
