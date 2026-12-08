@@ -1,3 +1,7 @@
+mod error;
+
+pub use error::VerifyError;
+
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 

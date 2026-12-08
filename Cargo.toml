@@ -12,3 +12,4 @@ keywords = ["webhook", "hmac", "signature", "stripe", "github"]
 hex = "0.4.3"
 hmac = "0.13.0"
 sha2 = "0.11.3"
+thiserror = "2.0.21"
