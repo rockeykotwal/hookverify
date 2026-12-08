@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-08
+
 ### Changed
 
 - Requires Node.js 20 or later (Node 18 is end-of-life). Tested on Node 20, 22 and 24.
@@ -16,6 +18,7 @@ All notable changes to this project are documented here. The format follows
 - Property tests: any changed byte is rejected, exact replay window, hostile headers never panic.
 - Weekly smoke test that installs the published package on all 8 platforms.
 - TypeScript type tests, Dependabot, `SECURITY.md`, and a Troubleshooting section in the README.
+- Releases are published with npm Trusted Publishing: no long-lived npm token exists.
 
 ## [0.1.1] - 2026-12-08
 

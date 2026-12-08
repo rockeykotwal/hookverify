@@ -1,6 +1,6 @@
 {
   "name": "@rockeykotwal/hookverify",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "One API to verify webhooks from Stripe, GitHub, Shopify, Razorpay, Slack or any HMAC provider. Secure by default, for Node.js.",
   "main": "index.js",
   "types": "index.d.ts",

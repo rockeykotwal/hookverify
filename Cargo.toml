@@ -1,6 +1,6 @@
 [package]
 name = "hookverify"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 authors = ["Rockey Kotwal"]
 description = "Fast, safe webhook signature verification for Stripe, GitHub, Razorpay, Shopify, Slack and any custom provider"

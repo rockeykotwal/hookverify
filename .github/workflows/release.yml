@@ -10,7 +10,7 @@ on:
 
 permissions:
   contents: write # create the GitHub Release
-  id-token: write # npm provenance
+  id-token: write # npm Trusted Publishing (OIDC) and provenance
 
 jobs:
   build:
@@ -86,10 +86,12 @@ jobs:
         with:
           path: node/artifacts
       - run: npm run artifacts
+      # Trusted Publishing: npm verifies this exact repo and workflow through
+      # GitHub's OIDC token (id-token: write above). No npm token is stored
+      # anywhere, and provenance is added automatically. Needs npm >= 11.5.
+      - run: npm install -g npm@12
       - name: Publish platform packages and hookverify
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
       - uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
