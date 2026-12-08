@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-08
+
 ### Added
 
 - `verify(provider, options)` and `isValid(provider, options)` for Node.js, with a typed `WebhookVerificationError` and stable error codes.
