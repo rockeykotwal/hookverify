@@ -215,6 +215,8 @@ verify(
 
 Only `signatureHeader` is required. The defaults are `payload: '{body}'`, `sha256` and `hex`.
 
+A `timestampHeader` must appear as `{ts}` in `payload` (and an `idHeader` as `{id}`), otherwise `verify` throws `INVALID_SCHEME`. A timestamp that isn't signed could be changed by anyone, so it would give no replay protection.
+
 ## API
 
 ### `verify(provider, options)`
@@ -360,7 +362,7 @@ A parsed object was passed as `rawBody`. See the first item above.
 - **Shared-secret HMAC only.** Providers that sign with public keys can't be verified: Discord (Ed25519) and PayPal (certificates).
 - **Only the body, a timestamp and an ID can be signed.** Providers that also sign the request URL or method, such as Twilio and HubSpot (v3), don't fit a scheme yet.
 - **No replay protection where the provider signs no timestamp** (GitHub, Razorpay, Shopify). That's the provider's design; de-duplicate on their delivery ID header instead.
-- **Pre-release.** The API may still change before 1.0, and the first npm release hasn't happened yet.
+- **Pre-release (0.x).** The API may still change before 1.0.
 
 ## Development
 

@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Custom schemes now throw `INVALID_SCHEME` when `timestampHeader` is set but the payload has no `{ts}` (or `idHeader` without `{id}`). Before, the unsigned timestamp was still checked, which looked like replay protection but wasn't: a captured webhook could be resent with a fresh timestamp.
+- An empty secret, or a Standard Webhooks secret that decodes to an empty key (such as `whsec_`), is now rejected with `INVALID_SECRET` in the Rust core. An HMAC with an empty key is one anyone can compute. The Node API already rejected an empty string, but not `whsec_`.
+
 ## [0.1.2] - 2026-12-08
 
 ### Changed
