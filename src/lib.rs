@@ -95,6 +95,11 @@ pub fn verify(
     secret: &str,
     options: &VerifyOptions,
 ) -> Result<(), VerifyError> {
+    // An HMAC with an empty key is one anyone can compute, so a missing
+    // secret (e.g. an unset environment variable) must never verify.
+    if secret.is_empty() {
+        return Err(VerifyError::InvalidSecret);
+    }
     match provider {
         Provider::GitHub => providers::GITHUB.verify(body, headers, secret, options),
         Provider::Razorpay => providers::RAZORPAY.verify(body, headers, secret, options),
@@ -105,5 +110,36 @@ pub fn verify(
             providers::standard_webhooks::verify(body, headers, secret, options)
         }
         Provider::Custom(scheme) => scheme.verify(body, headers, secret, options),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_empty_secret_for_every_provider() {
+        // The secret is checked before any header, so the headers don't matter.
+        let headers = Headers::new();
+        for provider in [
+            Provider::GitHub,
+            Provider::Razorpay,
+            Provider::Shopify,
+            Provider::Stripe,
+            Provider::Slack,
+            Provider::StandardWebhooks,
+        ] {
+            assert_eq!(
+                verify(
+                    &provider,
+                    b"Hello, World!",
+                    &headers,
+                    "",
+                    &VerifyOptions::default()
+                ),
+                Err(VerifyError::InvalidSecret),
+                "provider: {provider:?}"
+            );
+        }
     }
 }

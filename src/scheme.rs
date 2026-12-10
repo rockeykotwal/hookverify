@@ -89,6 +89,7 @@ impl Scheme {
         secret: &str,
         options: &VerifyOptions,
     ) -> Result<(), VerifyError> {
+        self.validate()?;
         if self.timestamp_header.is_none() && options.tolerance_seconds.is_some() {
             return Err(VerifyError::UnsupportedOption(
                 "toleranceSeconds: this provider does not sign a timestamp".to_string(),
@@ -126,6 +127,27 @@ impl Scheme {
 
         if let Some(timestamp) = timestamp {
             check_timestamp(timestamp, options.tolerance(), options.now())?;
+        }
+        Ok(())
+    }
+
+    /// Rejects a timestamp or ID header that isn't part of what was signed.
+    ///
+    /// An unsigned timestamp can be replaced by anyone, so checking it would
+    /// look like replay protection without being any: a captured webhook
+    /// could be resent with a fresh timestamp and pass.
+    fn validate(&self) -> Result<(), VerifyError> {
+        if self.timestamp_header.is_some() && !self.payload.contains(&Segment::Timestamp) {
+            return Err(VerifyError::InvalidScheme(
+                "timestampHeader is set but the payload has no {ts}, so the timestamp \
+                 is not signed and gives no replay protection"
+                    .to_string(),
+            ));
+        }
+        if self.id_header.is_some() && !self.payload.contains(&Segment::Id) {
+            return Err(VerifyError::InvalidScheme(
+                "idHeader is set but the payload has no {id}".to_string(),
+            ));
         }
         Ok(())
     }
@@ -191,6 +213,34 @@ mod tests {
                 Segment::Body,
             ])
         );
+    }
+
+    #[test]
+    fn rejects_unsigned_timestamp_header() {
+        // Without {ts} in the payload, an attacker could resend a captured
+        // webhook with a fresh timestamp header and pass the replay check.
+        let scheme = Scheme::new("x-sig", "{body}")
+            .unwrap()
+            .timestamp_header("x-ts");
+        let headers = Headers::from_iter([("x-sig", "00"), ("x-ts", "1000")]);
+        let options = VerifyOptions {
+            now: Some(1000),
+            ..VerifyOptions::default()
+        };
+        assert!(matches!(
+            scheme.verify(b"body", &headers, "secret", &options),
+            Err(VerifyError::InvalidScheme(_))
+        ));
+    }
+
+    #[test]
+    fn rejects_unsigned_id_header() {
+        let scheme = Scheme::new("x-sig", "{body}").unwrap().id_header("x-id");
+        let headers = Headers::from_iter([("x-sig", "00"), ("x-id", "msg_1")]);
+        assert!(matches!(
+            scheme.verify(b"body", &headers, "secret", &VerifyOptions::default()),
+            Err(VerifyError::InvalidScheme(_))
+        ));
     }
 
     #[test]
