@@ -317,7 +317,7 @@ The core is a plain Rust crate. It isn't on crates.io yet, so add it from GitHub
 
 ```toml
 [dependencies]
-hookverify = { git = "https://github.com/rockeykotwal/hookverify", tag = "v0.1.2" }
+hookverify = { git = "https://github.com/rockeykotwal/hookverify", tag = "v0.1.3" }
 ```
 
 ```rust

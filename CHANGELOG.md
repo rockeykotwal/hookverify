@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-10
+
 ### Security
 
 - Custom schemes now throw `INVALID_SCHEME` when `timestampHeader` is set but the payload has no `{ts}` (or `idHeader` without `{id}`). Before, the unsigned timestamp was still checked, which looked like replay protection but wasn't: a captured webhook could be resent with a fresh timestamp.
